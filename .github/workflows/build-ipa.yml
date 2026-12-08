@@ -1,0 +1,66 @@
+
+name: Build JR Connect IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Check Xcode
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Prepare application
+        run: |
+          mkdir -p Payload/JRConnect.app
+
+          cp JRConnect/Info.plist \
+            Payload/JRConnect.app/Info.plist
+
+          plutil -lint Payload/JRConnect.app/Info.plist
+
+      - name: Compile SwiftUI application
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+
+          xcrun --sdk iphoneos swiftc \
+            -sdk "$SDK" \
+            -target arm64-apple-ios17.0 \
+            -parse-as-library \
+            -O \
+            JRConnect/JRConnectApp.swift \
+            -o Payload/JRConnect.app/JRConnect
+
+      - name: Verify executable
+        run: |
+          file Payload/JRConnect.app/JRConnect
+          ls -lh Payload/JRConnect.app
+
+      - name: Package unsigned IPA
+        run: |
+          zip -r JR-Connect-Concept-001.ipa Payload
+
+          shasum -a 256 JR-Connect-Concept-001.ipa \
+            > SHA256SUMS.txt
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: JR-Connect-Concept-001
+          path: |
+            JR-Connect-Concept-001.ipa
+            SHA256SUMS.txt
+          retention-days: 14
