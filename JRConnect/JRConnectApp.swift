@@ -1,5 +1,6 @@
 
 import SwiftUI
+import Charts
 
 @main
 struct JRConnectApp: App {
@@ -24,6 +25,8 @@ struct JRDevice: Identifiable {
 struct ContentView: View {
     @AppStorage("appearance") private var appearance = 0
     @State private var showPairing = false
+    @AppStorage("accent") private var accent = 0
+    private var accentColor: Color { [Color.mint, .blue, .purple][min(2, max(0, accent))] }
 
     let devices = [
         JRDevice(
@@ -62,7 +65,7 @@ struct ContentView: View {
                             Text("Your devices. Anywhere.")
                                 .foregroundStyle(.secondary)
 
-                            Label("CONCEPT 001 • DEMO",
+                            Label("CONCEPT 002 • DEMO",
                                   systemImage: "info.circle")
                                 .font(.caption.bold())
                                 .foregroundStyle(.mint)
@@ -123,6 +126,11 @@ struct ContentView: View {
             NavigationStack {
                 Form {
                     Section("Appearance") {
+                        Picker("Accent", selection: $accent) {
+                            Text("Mint").tag(0)
+                            Text("Blue").tag(1)
+                            Text("Purple").tag(2)
+                        }
                         Picker("Theme", selection: $appearance) {
                             Text("System").tag(0)
                             Text("Light").tag(1)
@@ -132,8 +140,8 @@ struct ContentView: View {
 
                     Section("About") {
                         LabeledContent("Application", value: "JR Connect")
-                        LabeledContent("Version", value: "0.1.0")
-                        LabeledContent("Build", value: "Concept 001")
+                        LabeledContent("Version", value: "0.2.0")
+                        LabeledContent("Build", value: "Concept 002")
                         LabeledContent("Mode", value: "Simulation")
                     }
                 }
@@ -143,7 +151,7 @@ struct ContentView: View {
                 Label("Settings", systemImage: "gearshape")
             }
         }
-        .tint(.mint)
+        .tint(accentColor)
         .preferredColorScheme(
             appearance == 1 ? .light :
             appearance == 2 ? .dark : nil
@@ -172,9 +180,9 @@ struct DeviceCard: View {
 
                 Spacer()
 
-                Circle()
-                    .fill(device.online ? Color.green : Color.gray)
-                    .frame(width: 10, height: 10)
+                Text("DEMO")
+                    .font(.caption2.bold())
+                    .foregroundStyle(.secondary)
 
                 Image(systemName: "chevron.right")
                     .foregroundStyle(.secondary)
@@ -198,6 +206,7 @@ struct DeviceCard: View {
 struct DeviceView: View {
     let device: JRDevice
 
+    @State private var history: [Int] = [12, 18, 9, 22, 14, 12]
     @State private var cpu = 12
     @State private var ram = 38
     @State private var androidRunning = false
@@ -216,6 +225,15 @@ struct DeviceView: View {
                 Text("System Monitor")
                     .font(.title2.bold())
 
+                Chart(Array(history.enumerated()), id: \.offset) { sample in
+                    LineMark(x: .value("Sample", sample.offset), y: .value("CPU %", sample.element))
+                        .foregroundStyle(.mint)
+                        .interpolationMethod(.monotone)
+                }
+                .chartYScale(domain: 0...100)
+                .frame(height: 130)
+                .accessibilityLabel("Simulated CPU history")
+
                 MetricView(title: "CPU", value: cpu, icon: "cpu")
                 MetricView(title: "Memory", value: ram, icon: "memorychip")
                 MetricView(title: "Battery", value: device.battery, icon: "battery.75percent")
@@ -225,6 +243,8 @@ struct DeviceView: View {
                     withAnimation {
                         cpu = Int.random(in: 5...45)
                         ram = Int.random(in: 30...65)
+                        history.append(cpu)
+                        if history.count > 20 { history.removeFirst() }
                     }
                 }
                 .buttonStyle(.bordered)
@@ -297,9 +317,18 @@ struct DeviceView: View {
                     .font(.title2.bold())
 
                 ForEach(["Documents", "Downloads", "Pictures", "Desktop"], id: \.self) { folder in
-                    Label(folder, systemImage: "folder.fill")
-                        .foregroundStyle(.mint)
-                        .padding(8)
+                    NavigationLink {
+                        List {
+                            Section("Simulated contents") {
+                                Text(folder == "Documents" ? "Welcome.txt" : "No demo files")
+                            }
+                        }
+                        .navigationTitle(folder)
+                    } label: {
+                        Label(folder, systemImage: "folder.fill")
+                            .foregroundStyle(.mint)
+                    }
+                    .padding(8)
                 }
 
                 Text("Power Controls")
@@ -483,7 +512,7 @@ struct PairingView: View {
                 .tint(.mint)
                 .disabled(address.isEmpty)
 
-                Text("Pairing is simulated in Concept 001.")
+                Text("Pairing is simulated in Concept 002.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
