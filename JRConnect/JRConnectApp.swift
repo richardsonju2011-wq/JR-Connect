@@ -37,7 +37,7 @@ struct ContentView: View {
     @State private var securityMessage = ""
     @State private var showPairing = false
     @AppStorage("accent") private var accent = 0
-    private var accentColor: Color { [Color.mint, .blue, .purple][min(2, max(0, accent))] }
+    private var accentColor: Color { JRPalette.color(accent) }
 
     private static let demoDevices = [
         JRDevice(
@@ -82,12 +82,12 @@ struct ContentView: View {
                             Label(productionPreview ? "PRODUCTION PREVIEW • SIMULATED" : "DEMO • SIMULATED CONNECTIONS",
                                   systemImage: "info.circle")
                                 .font(.caption.bold())
-                                .foregroundStyle(.mint)
+                                .foregroundStyle(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
                         }
 
                         Label("5 / 5 simulated devices connected", systemImage: "network")
                             .font(.subheadline.bold())
-                            .foregroundStyle(.mint)
+                            .foregroundStyle(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
                         Text("Your devices")
                             .font(.title2.bold())
 
@@ -112,7 +112,7 @@ struct ContentView: View {
                                 .padding()
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(.mint)
+                        .tint(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
                         }
                     }
                     .padding()
@@ -161,9 +161,18 @@ struct ContentView: View {
                         }
                         .listRowBackground(Color.clear)
                         Picker("Accent", selection: $accent) {
-                            Text("Mint").tag(0)
-                            Text("Blue").tag(1)
-                            Text("Purple").tag(2)
+                            Label("Mint", systemImage: "circle.fill").tag(0)
+                            Label("Blue", systemImage: "circle.fill").tag(1)
+                            Label("Purple", systemImage: "circle.fill").tag(2)
+                            Label("Red", systemImage: "circle.fill").tag(3)
+                            Label("Orange", systemImage: "circle.fill").tag(4)
+                            Label("Yellow", systemImage: "circle.fill").tag(5)
+                            Label("Green", systemImage: "circle.fill").tag(6)
+                            Label("Pink", systemImage: "circle.fill").tag(7)
+                            Label("Cyan", systemImage: "circle.fill").tag(8)
+                            Label("Indigo", systemImage: "circle.fill").tag(9)
+                            Label("Teal", systemImage: "circle.fill").tag(10)
+                            Label("Monochrome", systemImage: "circle.fill").tag(11)
                         }
                         Picker("Theme", selection: $appearance) {
                             Text("System").tag(0)
@@ -250,7 +259,7 @@ struct DeviceCard: View {
             HStack {
                 Image(systemName: device.icon)
                     .font(.system(size: 36))
-                    .foregroundStyle(.mint)
+                    .foregroundStyle(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
 
                 VStack(alignment: .leading) {
                     Text(device.name)
@@ -318,7 +327,7 @@ struct DeviceView: View {
 
                 Chart(history.indices, id: \.self) { index in
                     LineMark(x: .value("Sample", index), y: .value("CPU %", history[index]))
-                        .foregroundStyle(.mint)
+                        .foregroundStyle(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
                         .interpolationMethod(.monotone)
                 }
                 .chartYScale(domain: 0...100)
@@ -362,7 +371,7 @@ struct DeviceView: View {
                     VStack(spacing: 12) {
                         Image(systemName: "desktopcomputer")
                             .font(.system(size: 60))
-                            .foregroundStyle(.mint)
+                            .foregroundStyle(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
 
                         Text("Open Remote Desktop")
                             .font(.headline)
@@ -410,7 +419,7 @@ struct DeviceView: View {
                         Button("Run") {
                             runDemoCommand()
                         }
-                        .foregroundStyle(.mint)
+                        .foregroundStyle(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
                     }
                 }
                 .padding()
@@ -430,7 +439,7 @@ struct DeviceView: View {
                         .navigationTitle(folder)
                     } label: {
                         Label(folder, systemImage: "folder.fill")
-                            .foregroundStyle(.mint)
+                            .foregroundStyle(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
                     }
                     .padding(8)
                 }
@@ -540,7 +549,7 @@ struct MetricView: View {
             }
 
             ProgressView(value: Double(value), total: 100)
-                .tint(.mint)
+                .tint(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
         }
         .padding()
         .background(.thinMaterial)
@@ -623,7 +632,7 @@ struct PairingView: View {
             VStack(spacing: 24) {
                 Image(systemName: "qrcode.viewfinder")
                     .font(.system(size: 90))
-                    .foregroundStyle(.mint)
+                    .foregroundStyle(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
 
                 Text("Pair a Device")
                     .font(.largeTitle.bold())
@@ -640,7 +649,7 @@ struct PairingView: View {
                     showNotice = true
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.mint)
+                .tint(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
                 .disabled(address.isEmpty)
 
                 Text("Pairing is simulated in Concept 002.")
@@ -675,7 +684,7 @@ struct JRLogo: View {
                 Image(systemName: "wifi").font(.caption)
                 Text("JR").font(.system(size: 28, weight: .black, design: .rounded))
                 Text("CONNECT").font(.system(size: 7, weight: .bold))
-            }.foregroundStyle(.mint)
+            }.foregroundStyle(JRPalette.color(UserDefaults.standard.integer(forKey: "accent")))
         }
         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.mint.opacity(0.7)))
     }
@@ -732,5 +741,12 @@ struct JRLockView: View {
                 if attempt == generation && phase != .background { unlocked = ok }
             } catch { errorText = "Authentication unsuccessful. Try again." }
         }
+    }
+}
+
+struct JRPalette {
+    static func color(_ index: Int) -> Color {
+        let colors: [Color] = [.mint, .blue, .purple, .red, .orange, .yellow, .green, .pink, .cyan, .indigo, .teal, .primary]
+        return colors[min(colors.count - 1, max(0, index))]
     }
 }
