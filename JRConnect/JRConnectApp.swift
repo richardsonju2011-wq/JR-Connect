@@ -94,6 +94,7 @@ struct ContentView: View {
                             .buttonStyle(.plain)
                         }
 
+                        if productionPreview {
                         Button {
                             showPairing = true
                         } label: {
@@ -103,6 +104,7 @@ struct ContentView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(.mint)
+                        }
                     }
                     .padding()
                 }
@@ -115,6 +117,7 @@ struct ContentView: View {
                 Label("Devices", systemImage: "laptopcomputer")
             }
 
+            if productionPreview {
             NavigationStack {
                 List {
                     Section("Connection") {
@@ -134,6 +137,7 @@ struct ContentView: View {
                 Label("Connect", systemImage: "network")
             }
 
+            }
             NavigationStack {
                 Form {
                     Section("Appearance") {
@@ -159,6 +163,7 @@ struct ContentView: View {
                         }
                     }
 
+                    if productionPreview {
                     Section("Security") {
                         Button {
                             let context = LAContext()
@@ -181,6 +186,7 @@ struct ContentView: View {
                         } label: {
                             Label(faceLock ? "Disable Face ID / device lock" : "Enable Face ID / device lock", systemImage: "faceid")
                         }
+                    }
                     }
                     Section("About") {
                         LabeledContent("Application", value: "JR Connect")
@@ -620,6 +626,7 @@ struct JRLogo: View {
 
 struct JRLockView: View {
     @AppStorage("faceLock") private var enabled = false
+    @AppStorage("productionPreview") private var productionPreview = false
     @Environment(\.scenePhase) private var phase
     @State private var unlocked = false
     @State private var busy = false
@@ -627,7 +634,7 @@ struct JRLockView: View {
     @State private var generation = 0
     var body: some View {
         Group {
-            if !enabled || unlocked {
+            if !productionPreview || !enabled || unlocked {
                 ContentView()
             } else {
                 VStack(spacing: 20) {
@@ -646,9 +653,14 @@ struct JRLockView: View {
                 unlocked = false
             }
         }
+        .onChange(of: productionPreview) { _, next in
+            generation += 1
+            unlocked = false
+            if next && enabled { authenticate() }
+        }
         .onChange(of: enabled) { _, next in
             unlocked = false
-            if next { authenticate() }
+            if next && productionPreview { authenticate() }
         }
     }
     private func authenticate() {
