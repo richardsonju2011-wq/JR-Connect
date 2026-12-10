@@ -1,12 +1,13 @@
 
 import SwiftUI
 import Charts
+import LocalAuthentication
 
 @main
 struct JRConnectApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            JRLockView()
         }
     }
 }
@@ -24,11 +25,18 @@ struct JRDevice: Identifiable {
 
 struct ContentView: View {
     @AppStorage("appearance") private var appearance = 0
+    @AppStorage("glassIntensity") private var glassIntensity = 0.65
+    @AppStorage("productionPreview") private var productionPreview = false
+    @AppStorage("faceLock") private var faceLock = false
+    @State private var logoTaps = 0
+    @State private var modeNotice = false
+    @State private var securityNotice = false
+    @State private var securityMessage = ""
     @State private var showPairing = false
     @AppStorage("accent") private var accent = 0
     private var accentColor: Color { [Color.mint, .blue, .purple][min(2, max(0, accent))] }
 
-    let devices = [
+    private static let demoDevices = [
         JRDevice(
             name: "JR Chromebook",
             model: "Obiwan • ARM64",
@@ -49,15 +57,15 @@ struct ContentView: View {
         )
     ]
 
+    private var devices: [JRDevice] { productionPreview ? Self.demoDevices : [] }
+
     var body: some View {
         TabView {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(alignment: .leading, spacing: 8) {
-                            Image(systemName: "point.3.connected.trianglepath.dotted")
-                                .font(.system(size: 40))
-                                .foregroundStyle(.mint)
+                            JRLogo().frame(width: 64, height: 64)
 
                             Text("JR Connect")
                                 .font(.largeTitle.bold())
@@ -65,7 +73,7 @@ struct ContentView: View {
                             Text("Your devices. Anywhere.")
                                 .foregroundStyle(.secondary)
 
-                            Label("CONCEPT 002 • DEMO",
+                            Label(productionPreview ? "PRODUCTION PREVIEW • SIMULATED" : "CONCEPT 002 • OFFLINE",
                                   systemImage: "info.circle")
                                 .font(.caption.bold())
                                 .foregroundStyle(.mint)
@@ -74,6 +82,9 @@ struct ContentView: View {
                         Text("Your devices")
                             .font(.title2.bold())
 
+                        if devices.isEmpty {
+                            ContentUnavailableView("No paired devices", systemImage: "laptopcomputer", description: Text("Real pairing is not available in this build."))
+                        }
                         ForEach(devices) { device in
                             NavigationLink {
                                 DeviceView(device: device)
@@ -126,6 +137,16 @@ struct ContentView: View {
             NavigationStack {
                 Form {
                     Section("Appearance") {
+                        VStack(alignment: .leading) {
+                            Text("Glass intensity")
+                            Slider(value: $glassIntensity, in: 0...1)
+                            Text("Glass-style material preview")
+                                .padding(12)
+                                .frame(maxWidth: .infinity)
+                                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                                .overlay(RoundedRectangle(cornerRadius: 16).fill(accentColor.opacity(glassIntensity * 0.22)))
+                        }
+                        .listRowBackground(Color.clear)
                         Picker("Accent", selection: $accent) {
                             Text("Mint").tag(0)
                             Text("Blue").tag(1)
@@ -138,13 +159,60 @@ struct ContentView: View {
                         }
                     }
 
+                    Section("Security") {
+                        Button {
+                            let context = LAContext()
+                            var error: NSError?
+                            guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+                                securityMessage = "Device authentication is unavailable."
+                                securityNotice = true
+                                return
+                            }
+                            Task { @MainActor in
+                                do {
+                                    if try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Change JR Connect app lock") {
+                                        faceLock.toggle()
+                                    }
+                                } catch {
+                                    securityMessage = "Authentication was not completed."
+                                    securityNotice = true
+                                }
+                            }
+                        } label: {
+                            Label(faceLock ? "Disable Face ID / device lock" : "Enable Face ID / device lock", systemImage: "faceid")
+                        }
+                    }
                     Section("About") {
                         LabeledContent("Application", value: "JR Connect")
                         LabeledContent("Version", value: "0.2.0")
                         LabeledContent("Build", value: "Concept 002")
-                        LabeledContent("Mode", value: "Simulation")
+                        LabeledContent("Mode", value: productionPreview ? "Production preview (demo)" : "Offline")
+                    }
+                    Section {
+                        Button {
+                            logoTaps += 1
+                            if logoTaps == 10 {
+                                logoTaps = 0
+                                productionPreview.toggle()
+                                modeNotice = true
+                            }
+                        } label: {
+                            JRLogo().frame(width: 86, height: 86)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("JR Connect logo")
+                        .listRowBackground(Color.clear)
                     }
                 }
+                .alert("Preview mode", isPresented: $modeNotice) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(productionPreview ? "Simulated laptops and Chromebooks enabled. No real connection." : "Offline mode restored.")
+                }
+                .alert("Security", isPresented: $securityNotice) {
+                    Button("OK", role: .cancel) {}
+                } message: { Text(securityMessage) }
                 .navigationTitle("Settings")
             }
             .tabItem {
@@ -225,8 +293,8 @@ struct DeviceView: View {
                 Text("System Monitor")
                     .font(.title2.bold())
 
-                Chart(Array(history.enumerated()), id: \.offset) { sample in
-                    LineMark(x: .value("Sample", sample.offset), y: .value("CPU %", sample.element))
+                Chart(history.indices, id: \.self) { index in
+                    LineMark(x: .value("Sample", index), y: .value("CPU %", history[index]))
                         .foregroundStyle(.mint)
                         .interpolationMethod(.monotone)
                 }
@@ -531,6 +599,69 @@ struct PairingView: View {
             } message: {
                 Text("Real device pairing will be available in a future build.")
             }
+        }
+    }
+}
+
+struct JRLogo: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 18)
+                .fill(LinearGradient(colors: [.black, .teal.opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            VStack(spacing: 2) {
+                Image(systemName: "wifi").font(.caption)
+                Text("JR").font(.system(size: 28, weight: .black, design: .rounded))
+                Text("CONNECT").font(.system(size: 7, weight: .bold))
+            }.foregroundStyle(.mint)
+        }
+        .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.mint.opacity(0.7)))
+    }
+}
+
+struct JRLockView: View {
+    @AppStorage("faceLock") private var enabled = false
+    @Environment(\.scenePhase) private var phase
+    @State private var unlocked = false
+    @State private var busy = false
+    @State private var errorText = ""
+    @State private var generation = 0
+    var body: some View {
+        Group {
+            if !enabled || unlocked {
+                ContentView()
+            } else {
+                VStack(spacing: 20) {
+                    JRLogo().frame(width: 100, height: 100)
+                    Text("JR Connect locked").font(.title.bold())
+                    Button("Unlock", systemImage: "faceid") { authenticate() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(busy)
+                    Text(errorText).font(.caption)
+                }.padding()
+            }
+        }
+        .onChange(of: phase) { _, next in
+            if next == .background {
+                generation += 1
+                unlocked = false
+            }
+        }
+        .onChange(of: enabled) { _, next in
+            unlocked = false
+            if next { authenticate() }
+        }
+    }
+    private func authenticate() {
+        guard !busy else { return }
+        busy = true
+        let attempt = generation
+        let context = LAContext()
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let ok = try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Unlock JR Connect")
+                if attempt == generation && phase != .background { unlocked = ok }
+            } catch { errorText = "Authentication unsuccessful. Try again." }
         }
     }
 }
