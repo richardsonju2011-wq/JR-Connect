@@ -200,7 +200,7 @@ struct ContentView: View {
                     Section("About") {
                         LabeledContent("Application", value: "JR Connect")
                         LabeledContent("Version", value: "0.2.0")
-                        LabeledContent("Build", value: "Concept 002")
+                        LabeledContent("Build", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "Unknown")
                         LabeledContent("Mode", value: productionPreview ? "Production preview (demo)" : "Demo")
                     }
                     Section {
