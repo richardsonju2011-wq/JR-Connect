@@ -21,6 +21,9 @@ struct JRDevice: Identifiable {
     let cpu: Int
     let ram: Int
     let online: Bool
+    var memoryGiB: Double { name.contains("ThinkPad") ? 8 : 4 }
+    var storageGiB: Double { name.contains("ThinkPad") ? 256 : 64 }
+    var cores: Int { 8 }
 }
 
 struct ContentView: View {
@@ -38,7 +41,7 @@ struct ContentView: View {
 
     private static let demoDevices = [
         JRDevice(
-            name: "JR Chromebook",
+            name: "JR Chromebook 01",
             model: "Obiwan • ARM64",
             icon: "laptopcomputer",
             battery: 87,
@@ -46,6 +49,9 @@ struct ContentView: View {
             ram: 38,
             online: true
         ),
+        JRDevice(name: "JR Chromebook 02", model: "Demo • ARM64", icon: "laptopcomputer", battery: 72, cpu: 19, ram: 51, online: true),
+        JRDevice(name: "JR Chromebook 03", model: "Demo • ARM64", icon: "laptopcomputer", battery: 96, cpu: 8, ram: 32, online: true),
+        JRDevice(name: "JR Chromebook 04", model: "Demo • ARM64", icon: "laptopcomputer", battery: 48, cpu: 31, ram: 62, online: true),
         JRDevice(
             name: "JR ThinkPad",
             model: "X13 • x86-64",
@@ -57,7 +63,7 @@ struct ContentView: View {
         )
     ]
 
-    private var devices: [JRDevice] { productionPreview ? Self.demoDevices : [] }
+    private var devices: [JRDevice] { Self.demoDevices }
 
     var body: some View {
         TabView {
@@ -73,12 +79,15 @@ struct ContentView: View {
                             Text("Your devices. Anywhere.")
                                 .foregroundStyle(.secondary)
 
-                            Label(productionPreview ? "PRODUCTION PREVIEW • SIMULATED" : "CONCEPT 002 • OFFLINE",
+                            Label(productionPreview ? "PRODUCTION PREVIEW • SIMULATED" : "DEMO • SIMULATED CONNECTIONS",
                                   systemImage: "info.circle")
                                 .font(.caption.bold())
                                 .foregroundStyle(.mint)
                         }
 
+                        Label("5 / 5 simulated devices connected", systemImage: "network")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.mint)
                         Text("Your devices")
                             .font(.title2.bold())
 
@@ -87,7 +96,7 @@ struct ContentView: View {
                         }
                         ForEach(devices) { device in
                             NavigationLink {
-                                DeviceView(device: device)
+                                DeviceView(device: device, advanced: productionPreview)
                             } label: {
                                 DeviceCard(device: device)
                             }
@@ -192,7 +201,7 @@ struct ContentView: View {
                         LabeledContent("Application", value: "JR Connect")
                         LabeledContent("Version", value: "0.2.0")
                         LabeledContent("Build", value: "Concept 002")
-                        LabeledContent("Mode", value: productionPreview ? "Production preview (demo)" : "Offline")
+                        LabeledContent("Mode", value: productionPreview ? "Production preview (demo)" : "Demo")
                     }
                     Section {
                         Button {
@@ -214,7 +223,7 @@ struct ContentView: View {
                 .alert("Preview mode", isPresented: $modeNotice) {
                     Button("OK", role: .cancel) {}
                 } message: {
-                    Text(productionPreview ? "Simulated laptops and Chromebooks enabled. No real connection." : "Offline mode restored.")
+                    Text(productionPreview ? "Simulated laptops and Chromebooks enabled. No real connection." : "Demo mode restored. Five simulated devices available.")
                 }
                 .alert("Security", isPresented: $securityNotice) {
                     Button("OK", role: .cancel) {}
@@ -254,7 +263,7 @@ struct DeviceCard: View {
 
                 Spacer()
 
-                Text("DEMO")
+                Text("SIM • ONLINE")
                     .font(.caption2.bold())
                     .foregroundStyle(.secondary)
 
@@ -279,6 +288,14 @@ struct DeviceCard: View {
 
 struct DeviceView: View {
     let device: JRDevice
+    let advanced: Bool
+    @State private var ramHistory: [Int] = []
+    @State private var temperature = 42
+    @State private var latency = 18
+    @State private var updated = Date()
+    @State private var samples = 0
+    @State private var battery = 0
+    private var storageUsed: Double { device.storageGiB * 0.52 }
 
     @State private var history: [Int] = [12, 18, 9, 22, 14, 12]
     @State private var cpu = 12
@@ -310,19 +327,32 @@ struct DeviceView: View {
 
                 MetricView(title: "CPU", value: cpu, icon: "cpu")
                 MetricView(title: "Memory", value: ram, icon: "memorychip")
-                MetricView(title: "Battery", value: device.battery, icon: "battery.75percent")
+                MetricView(title: "Battery", value: battery, icon: "battery.75percent")
                 MetricView(title: "Storage", value: 52, icon: "internaldrive")
 
-                Button("Refresh demo statistics") {
-                    withAnimation {
-                        cpu = Int.random(in: 5...45)
-                        ram = Int.random(in: 30...65)
-                        history.append(cpu)
-                        if history.count > 20 { history.removeFirst() }
-                    }
+                Chart(ramHistory.indices, id: \.self) { index in
+                    LineMark(x: .value("Sample", index), y: .value("RAM %", ramHistory[index]))
+                        .foregroundStyle(.blue)
                 }
+                .chartYScale(domain: 0...100)
+                .frame(height: 100)
+                .accessibilityLabel("Simulated memory history")
+                VStack(alignment: .leading, spacing: 12) {
+                    LabeledContent("CPU logical cores (assumed)", value: "\(device.cores)")
+                    LabeledContent("Memory used / total", value: String(format: "%.2f / %.0f GiB", device.memoryGiB * Double(ram) / 100, device.memoryGiB))
+                    LabeledContent("Storage used / total", value: String(format: "%.1f / %.0f GiB", storageUsed, device.storageGiB))
+                    LabeledContent("CPU temperature", value: "\(temperature) °C")
+                    LabeledContent("Simulated latency", value: "\(latency) ms")
+                    LabeledContent("Last sample", value: updated.formatted(date: .omitted, time: .standard))
+                    Text("Synthetic telemetry • assumed hardware capacities • updates every 3 seconds")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .padding()
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                Button("Refresh simulated statistics") { sample() }
                 .buttonStyle(.bordered)
 
+                if advanced {
                 Text("Remote Desktop")
                     .font(.title2.bold())
 
@@ -426,6 +456,7 @@ struct DeviceView: View {
                     }
                 }
                 .buttonStyle(.bordered)
+                }
             }
             .padding()
         }
@@ -433,6 +464,15 @@ struct DeviceView: View {
         .onAppear {
             cpu = device.cpu
             ram = device.ram
+            battery = device.battery
+            history = [cpu]
+            ramHistory = [ram]
+        }
+        .task {
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(3)) } catch { break }
+                if !Task.isCancelled { sample() }
+            }
         }
         .alert("Simulate \(powerAction)?", isPresented: $powerAlert) {
             Button("Cancel", role: .cancel) {}
@@ -441,6 +481,23 @@ struct DeviceView: View {
             }
         } message: {
             Text("No real device will be affected.")
+        }
+    }
+
+    private func sample() {
+        withAnimation {
+            cpu = min(95, max(2, cpu + Int.random(in: -8...8)))
+            ram = min(90, max(20, ram + Int.random(in: -2...2)))
+            temperature = 35 + cpu / 3
+            latency = max(5, latency + Int.random(in: -3...3))
+            latency = min(80, latency)
+            samples += 1
+            if samples % 100 == 0 { battery = max(0, battery - 1) }
+            history.append(cpu)
+            ramHistory.append(ram)
+            if history.count > 20 { history.removeFirst() }
+            if ramHistory.count > 20 { ramHistory.removeFirst() }
+            updated = Date()
         }
     }
 
