@@ -30,6 +30,7 @@ jobs:
           cp JRConnect/Info.plist \
             Payload/JRConnect.app/Info.plist
 
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $((GITHUB_RUN_NUMBER + 2))" Payload/JRConnect.app/Info.plist
           plutil -lint Payload/JRConnect.app/Info.plist
 
       - name: Compile SwiftUI application
@@ -51,16 +52,16 @@ jobs:
 
       - name: Package unsigned IPA
         run: |
-          zip -r JR-Connect-Concept-002.ipa Payload
+          zip -r JR-Connect-Run-${{ github.run_number }}-Attempt-${{ github.run_attempt }}.ipa Payload
 
-          shasum -a 256 JR-Connect-Concept-002.ipa \
+          shasum -a 256 JR-Connect-Run-${{ github.run_number }}-Attempt-${{ github.run_attempt }}.ipa \
             > SHA256SUMS.txt
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: JR-Connect-Concept-002
+          name: JR-Connect-Run-${{ github.run_number }}-Attempt-${{ github.run_attempt }}
           path: |
-            JR-Connect-Concept-002.ipa
+            JR-Connect-Run-${{ github.run_number }}-Attempt-${{ github.run_attempt }}.ipa
             SHA256SUMS.txt
           retention-days: 14
