@@ -4,7 +4,7 @@ name: Build JR Connect IPA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, concept-002]
 
 permissions:
   contents: read
@@ -51,16 +51,16 @@ jobs:
 
       - name: Package unsigned IPA
         run: |
-          zip -r JR-Connect-Concept-001.ipa Payload
+          zip -r JR-Connect-Concept-002.ipa Payload
 
-          shasum -a 256 JR-Connect-Concept-001.ipa \
+          shasum -a 256 JR-Connect-Concept-002.ipa \
             > SHA256SUMS.txt
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: JR-Connect-Concept-001
+          name: JR-Connect-Concept-002
           path: |
-            JR-Connect-Concept-001.ipa
+            JR-Connect-Concept-002.ipa
             SHA256SUMS.txt
           retention-days: 14
