@@ -31,5 +31,7 @@
     <array>
         <string>UIInterfaceOrientationPortrait</string>
     </array>
+    <key>NSFaceIDUsageDescription</key>
+    <string>Authenticate to unlock JR Connect and change app lock settings.</string>
 </dict>
 </plist>
